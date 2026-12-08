@@ -1,69 +1,94 @@
 # Day 03 — `SELECT`, Filtering, Sorting, `TOP`, `DISTINCT` & `NULL` Traps
 
-> **Goal:** Master the **logical execution order** of a SQL query and avoid the most common `NULL` and `SELECT *` bugs.
+> **Goal:** Learn how to read data cleanly, understand the **exact order SQL Server executes a query**, and master `NULL`—the #1 source of silent SQL bugs for beginners.
 
 ---
 
-## 1. Logical Query Processing Order (Crucial!)
+## 1. The Secret Behind Every Query: Logical Execution Order
 
-You *write* `SELECT` first, but SQL Server **executes** clauses in this exact order:
+You **write** a query starting with `SELECT`, **but SQL Server executes it in a completely different order**:
+
 ```text
-1. FROM / JOIN   (Get & combine tables)
-2. WHERE         (Filter individual rows — CANNOT use SELECT aliases here!)
-3. GROUP BY      (Group rows)
-4. HAVING        (Filter groups)
-5. SELECT        (Compute expressions & aliases)
-6. DISTINCT      (Remove duplicate rows)
-7. ORDER BY      (Sort — CAN use SELECT aliases here!)
-8. TOP / OFFSET  (Limit output rows)
+Written Order                 Actual Execution Order
+─────────────                 ──────────────────────
+SELECT ...            ──▶     1. FROM        (Pick the table)
+FROM ...              ──▶     2. WHERE       (Filter individual rows)
+WHERE ...             ──▶     3. GROUP BY    (Group rows together)
+GROUP BY ...          ──▶     4. HAVING      (Filter groups)
+HAVING ...            ──▶     5. SELECT      (Pick columns & create aliases!)
+ORDER BY ...          ──▶     6. DISTINCT    (Remove duplicates)
+                              7. ORDER BY    (Sort the result)
+                              8. TOP / OFFSET (Keep only the top N rows)
 ```
-*(That's why `WHERE Total > 100` fails if `Total` is an alias defined in `SELECT`!)*
+
+### Why Does This Matter to Beginners?
+Look at this common beginner error:
+```sql
+-- ❌ ERROR: Invalid column name 'AnnualSalary'
+SELECT EmployeeId, Salary * 12 AS AnnualSalary
+FROM hr.Employees
+WHERE AnnualSalary > 1000000;
+```
+**Why did it fail?** Because `WHERE` (Step 2) runs **before** `SELECT` (Step 5), so the alias `AnnualSalary` doesn't exist yet!  
+**Fix:** Repeat the expression in `WHERE` (`WHERE Salary * 12 > 1000000`). *(Note: `ORDER BY AnnualSalary DESC` DOES work because `ORDER BY` runs in Step 7, after `SELECT`!)*
 
 ---
 
-## 2. Core Filtering & Sorting
+## 2. Reading, Filtering, Sorting & Removing Duplicates
 
 ```sql
--- ❌ BAD: SELECT * pulls unnecessary columns and breaks Covering Indexes
+-- ❌ AVOID in production: SELECT * fetches every column (even huge text/blobs)
 SELECT * FROM hr.Employees;
 
--- ✅ GOOD: Always list explicit columns
-SELECT TOP (10)
+-- ✅ BEST PRACTICE: List only the columns you actually need
+SELECT DISTINCT TOP (5)
     EmployeeId,
     FullName,
     Salary,
     HireDate
 FROM hr.Employees
 WHERE IsActive = 1
-  AND Salary BETWEEN 50000 AND 150000
-  AND DepartmentId IN (1, 2, 3)
-  AND FullName LIKE N'A%'
-ORDER BY Salary DESC, EmployeeId ASC; -- Tie-breaker guarantees deterministic order!
+  AND Salary BETWEEN 50000 AND 150000   -- Inclusive: >= 50000 AND <= 150000
+  AND DepartmentId IN (1, 2, 3)         -- Matches any value in the list
+  AND FullName LIKE N'A%'               -- Starts with 'A' (% = any characters)
+ORDER BY Salary DESC, EmployeeId ASC;   -- Always add a unique tie-breaker (EmployeeId)!
 ```
 
 ---
 
-## 3. The `NULL` Trap (3-Valued Logic: `TRUE`, `FALSE`, `UNKNOWN`)
+## 3. Understanding `NULL` (The Biggest Beginner Trap!)
 
-In SQL, `NULL` means **"Unknown"**—not `0` or `""`.
-* `NULL = NULL` evaluates to **`UNKNOWN` (falsy)**, NOT `TRUE`!
-* `NULL <> 'Active'` ALSO evaluates to **`UNKNOWN`**!
+In SQL, **`NULL` does NOT mean `0`, and it does NOT mean `""` (empty text).**  
+`NULL` means **"Missing / Unknown value."**
+
+Because it means "Unknown", SQL uses **3-Valued Logic** (`TRUE`, `FALSE`, `UNKNOWN`):
+* Is `Unknown = Unknown`? SQL says **"I don't know (`UNKNOWN`)"**—and `WHERE` only keeps rows where the condition is `TRUE`!
+
+### Sample Table: `hr.Employees`
+| EmployeeId | FullName | Status | ManagerId |
+| :--- | :--- | :--- | :--- |
+| 1 | Alice | `Active` | `NULL` |
+| 2 | Bob | `Active` | `1` |
+| 3 | Charlie | `NULL` | `1` |
 
 ```sql
--- ❌ BUG: Never returns rows where ManagerId is NULL!
+-- ❌ BUG: Returns ZERO rows! (Alice's ManagerId is NULL, and "NULL = NULL" is UNKNOWN!)
 SELECT FullName FROM hr.Employees WHERE ManagerId = NULL;
 
--- ✅ CORRECT: Always use IS NULL / IS NOT NULL
+-- ✅ CORRECT: Always use IS NULL or IS NOT NULL
 SELECT FullName FROM hr.Employees WHERE ManagerId IS NULL;
+-- Returns: Alice
 
--- ❌ BUG: Drops rows where Status is NULL!
-SELECT OrderId FROM sales.Orders WHERE Status <> 'Cancelled';
+-- ❌ BUG: Trying to find everyone who is NOT 'Cancelled' accidentally DROPS Charlie (Status = NULL)!
+SELECT FullName FROM hr.Employees WHERE Status <> 'Cancelled';
 
--- ✅ CORRECT: Handle NULL explicitly (or use IS DISTINCT FROM in SQL 2022+)
-SELECT OrderId FROM sales.Orders WHERE Status <> 'Cancelled' OR Status IS NULL;
+-- ✅ CORRECT: Explicitly include NULLs when using <> or !=
+SELECT FullName FROM hr.Employees WHERE Status <> 'Cancelled' OR Status IS NULL;
 ```
 
 ---
 
 ## 4. Daily Practice Exercise
-Insert 5 sample employees (including 1 with `ManagerId = NULL`) and practice writing queries using `IS NULL`, `BETWEEN`, `LIKE`, and `ORDER BY ... DESC` with `TOP (3)`.
+1. Insert 5 employees into `hr.Employees` (give 1 employee `DepartmentId` and leave `Salary` varied).
+2. Write a query to find the **Top 3 highest-paid active employees** whose name contains `'a'` (`LIKE N'%a%'`).
+3. Test `WHERE Salary * 12 > ...` in `WHERE` vs. `ORDER BY` to see the execution order in action!

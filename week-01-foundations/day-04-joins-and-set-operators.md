@@ -1,34 +1,73 @@
 # Day 04 — Joins Deep Dive & Set Operators (`UNION`, `INTERSECT`, `EXCEPT`)
 
-> **Goal:** Combine data across normalized tables accurately—and avoid the #1 `LEFT JOIN` bug that accidentally turns a `LEFT JOIN` into an `INNER JOIN`!
+> **Goal:** Real-world data lives across multiple tables (`Customers`, `Orders`, `Departments`). Today you will visually see how **every Join type** works, avoid the #1 `LEFT JOIN` bug, and combine queries with Set Operators.
 
 ---
 
-## 1. The 5 Join Types at a Glance
+## 1. Visual Guide to Joins (With Sample Tables!)
 
-| Join Type | What It Returns |
+Imagine two tiny tables:
+
+**`Departments`**
+| DepartmentId | DepartmentName |
 | :--- | :--- |
-| **`INNER JOIN`** | Only rows with matching keys in **both** tables. |
-| **`LEFT [OUTER] JOIN`** | **All** rows from the Left table + matching rows from Right (`NULL` if no match). |
-| **`RIGHT [OUTER] JOIN`** | All rows from Right + matching from Left *(rarely used—prefer rewriting as `LEFT JOIN` for readability)*. |
-| **`FULL [OUTER] JOIN`** | All rows from **both** tables (`NULL` where no match on either side). |
-| **`CROSS JOIN`** | Cartesian product ($M \times N$ rows—great for generating test matrices/combinations). |
+| `1` | Engineering |
+| `2` | HR |
+| `3` | Marketing |
+
+**`Employees`**
+| EmployeeId | FullName | DepartmentId |
+| :--- | :--- | :--- |
+| `101` | Alice | `1` |
+| `102` | Bob | `1` |
+| `103` | Charlie | `NULL` *(No dept yet)* |
+
+### How Each Join Behaves on These Two Tables
+
+1. **`INNER JOIN`** — Only rows that match in **BOTH** tables (`Marketing` and `Charlie` are dropped):
+   ```sql
+   SELECT d.DepartmentName, e.FullName
+   FROM hr.Departments AS d
+   INNER JOIN hr.Employees AS e ON d.DepartmentId = e.DepartmentId;
+   ```
+   | DepartmentName | FullName |
+   | :--- | :--- |
+   | Engineering | Alice |
+   | Engineering | Bob |
+
+2. **`LEFT JOIN`** — Keeps **ALL** rows from the Left table (`Departments`), putting `NULL` on the right if no match:
+   ```sql
+   SELECT d.DepartmentName, e.FullName
+   FROM hr.Departments AS d
+   LEFT JOIN hr.Employees AS e ON d.DepartmentId = e.DepartmentId;
+   ```
+   | DepartmentName | FullName |
+   | :--- | :--- |
+   | Engineering | Alice |
+   | Engineering | Bob |
+   | **HR** | **`NULL`** |
+   | **Marketing** | **`NULL`** |
+
+3. **`FULL OUTER JOIN`** — Keeps **ALL** rows from **BOTH** tables (`HR`, `Marketing`, AND `Charlie`!).
+4. **`CROSS JOIN`** — Multiplies every row of Table A with every row of Table B (3 Depts × 3 Employees = 9 rows). Used for generating test matrices or calendars.
 
 ---
 
-## 2. The Classic `LEFT JOIN` Trap (`ON` vs. `WHERE`)
+## 2. The #1 `LEFT JOIN` Bug (`ON` vs. `WHERE`)
 
-Suppose you want **all Departments** and their **Active** employees (`IsActive = 1`):
+Suppose you want **all Departments** and their **Active** employees (`IsActive = 1`).
+Watch what happens if you put `e.IsActive = 1` in the wrong place:
 
 ```sql
--- ❌ BUG: Putting Right-table filter in WHERE turns LEFT JOIN into INNER JOIN!
--- Departments with 0 active employees are silently dropped because e.IsActive IS NULL!
+-- ❌ BUG: Putting e.IsActive = 1 in WHERE silently turns LEFT JOIN into INNER JOIN!
+-- Why? For "HR" and "Marketing", e.IsActive is NULL. "WHERE NULL = 1" is FALSE, so HR & Marketing get deleted!
 SELECT d.DepartmentName, e.FullName
 FROM hr.Departments AS d
 LEFT JOIN hr.Employees AS e ON d.DepartmentId = e.DepartmentId
 WHERE e.IsActive = 1;
 
--- ✅ CORRECT: Put Right-table filter inside the ON clause!
+-- ✅ CORRECT: Filter the Right table inside the ON clause!
+-- HR & Marketing stay in the result with NULL for FullName!
 SELECT d.DepartmentName, e.FullName
 FROM hr.Departments AS d
 LEFT JOIN hr.Employees AS e
@@ -36,9 +75,9 @@ LEFT JOIN hr.Employees AS e
    AND e.IsActive = 1;
 ```
 
-### Anti-Join Pattern (Find Unmatched Rows)
+### Bonus Pattern: Find Unmatched Rows (Anti-Join)
 ```sql
--- Find Departments with ZERO employees
+-- Find Departments that have ZERO employees
 SELECT d.DepartmentId, d.DepartmentName
 FROM hr.Departments AS d
 LEFT JOIN hr.Employees AS e ON d.DepartmentId = e.DepartmentId
@@ -49,15 +88,19 @@ WHERE e.EmployeeId IS NULL;
 
 ## 3. Set Operators (`UNION`, `UNION ALL`, `INTERSECT`, `EXCEPT`)
 
-Rules: Both `SELECT` queries must have the **same number of columns** and **compatible data types**.
+While `JOIN` combines tables **horizontally** (adding columns side by side), Set Operators stack two query results **vertically** (combining rows).
 
-* **`UNION ALL`:** Combines all rows (keeps duplicates). **Always prefer `UNION ALL`** unless you specifically need deduplication—it avoids an expensive `Sort/Distinct`!
-* **`UNION`:** Combines rows and **removes duplicates** (slower).
-* **`INTERSECT`:** Returns rows present in **both** queries.
-* **`EXCEPT`:** Returns rows in Query 1 that are **missing** from Query 2 (great for comparing two tables!).
+* **Rule:** Both `SELECT` statements must have the **same number of columns** and **compatible data types**.
+
+| Operator | What It Does | Performance Tip |
+| :--- | :--- | :--- |
+| **`UNION ALL`** | Stacks all rows from Query 1 + Query 2 (keeps duplicates). | **Fastest!** Always use `UNION ALL` unless you *need* duplicates removed. |
+| **`UNION`** | Stacks rows AND removes duplicates. | Slower (forces SQL Server to `Sort/Distinct` all rows). |
+| **`INTERSECT`** | Keeps only rows that appear in **both** queries. | Great for finding overlapping records. |
+| **`EXCEPT`** | Keeps rows from Query 1 that are **missing** in Query 2. | Great for data-diffing ("What rows are in Staging but not Prod?"). |
 
 ---
 
 ## 4. Daily Practice Exercise
-1. Write a `LEFT JOIN` showing all Departments and only employees hired in `2026` (putting the date filter in `ON`, not `WHERE`!).
-2. Use `EXCEPT` to find Customers who exist in `2025` orders but not `2026` orders.
+1. Write a `LEFT JOIN` between `sales.Customers` and `sales.Orders` to list **every customer** and their orders—filtering only `Completed` orders inside `ON` so customers with 0 completed orders still appear!
+2. Write an Anti-Join (`WHERE o.OrderId IS NULL`) to find customers who have **never** placed an order.
