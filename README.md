@@ -19,14 +19,14 @@ A structured, **30-day end-to-end Microsoft SQL Server (2019 / 2022 / 2025)** st
 
 ---
 
-### Week 2: Intermediate T-SQL, Window Functions & Programmability *(Coming Next)*
-* **Day 08** — Common Table Expressions (CTEs) & Recursive CTEs (Org Charts & Calendars)
-* **Day 09** — Window Functions Part 1: `ROW_NUMBER()`, `RANK()`, `DENSE_RANK()`, `NTILE()` & Deduplication
-* **Day 10** — Window Functions Part 2: Running Totals (`ROWS` vs. `RANGE`), `LAG()`, `LEAD()`, `FIRST_VALUE()`
-* **Day 11** — Views, Indexed Views (`WITH SCHEMABINDING`) & Functions (Scalar vs. Inline TVF vs. MSTVF)
-* **Day 12** — Stored Procedures Deep Dive (`INPUT/OUTPUT`, `SET NOCOUNT ON`, Table-Valued Parameters)
-* **Day 13** — Triggers (`AFTER`, `INSTEAD OF`, `inserted`/`deleted`) & Anti-Patterns
-* **Day 14** — Week 2 Hands-On Lab & Top 10 Interview Questions
+### Week 2: Intermediate T-SQL, Window Functions & Programmability ✅ *Available Now*
+* **[Day 08 — Common Table Expressions (CTEs) & Recursive CTEs](./week-02-intermediate-tsql/day-08-ctes-and-recursive-ctes.md)**
+* **[Day 09 — Window Functions Part 1: Ranking & Deduplication](./week-02-intermediate-tsql/day-09-window-functions-ranking.md)**
+* **[Day 10 — Window Functions Part 2: Running Totals, `LAG()` & `LEAD()`](./week-02-intermediate-tsql/day-10-window-functions-analytics.md)**
+* **[Day 11 — Views, Indexed Views & User-Defined Functions (UDFs)](./week-02-intermediate-tsql/day-11-views-and-functions.md)**
+* **[Day 12 — Stored Procedures Deep Dive & Table-Valued Parameters (TVPs)](./week-02-intermediate-tsql/day-12-stored-procedures-and-tvps.md)**
+* **[Day 13 — Triggers (`AFTER`, `INSTEAD OF`) & Anti-Patterns](./week-02-intermediate-tsql/day-13-triggers-and-antipatterns.md)**
+* **[Day 14 — Week 2 Hands-On Lab & Top 10 Interview Questions](./week-02-intermediate-tsql/day-14-week2-lab-and-interview-qa.md)**
 
 ---
 
