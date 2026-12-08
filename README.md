@@ -41,13 +41,13 @@ A structured, **30-day end-to-end Microsoft SQL Server (2019 / 2022 / 2025)** st
 
 ---
 
-### Week 4: Performance Tuning, SQL 2022/2025, Security & Capstone *(Planned)*
-* **Day 22** — B-Tree Internals: Clustered vs. Non-Clustered, Covering (`INCLUDE`) & Filtered Indexes
-* **Day 23** — SARGability & Reading Execution Plans (Seek vs. Scan, Key Lookup, Join Operators)
-* **Day 24** — Parameter Sniffing, Statistics, Plan Cache & SQL Server 2022 PSP Optimization
-* **Day 25** — Query Store, Live Blocking DMVs & Index Maintenance (`REORGANIZE` vs. `REBUILD`)
-* **Day 26** — Modern SQL Server 2022/2025 (`GENERATE_SERIES`, `DATE_BUCKET`, `GREATEST`/`LEAST`, `WINDOW`)
-* **Day 27** — Security: Logins vs. Users, Dynamic Data Masking (DDM), Row-Level Security (RLS) & TDE
-* **Day 28** — Backup/Restore, High Availability (Always On AGs) & Azure SQL Basics
-* **Day 29** — Capstone Project: End-to-End High-Scale Order & Audit Backend
-* **Day 30** — Final Mock Interview: Top 15 Senior / MAANG & Top Indian MNC Questions
+### Week 4: Performance Tuning, SQL 2022/2025, Security & Capstone ✅ *Available Now*
+* **[Day 22 — B-Tree Internals: Clustered, Non-Clustered, Covering & Filtered Indexes](./week-04-performance-and-expert/day-22-indexes-and-btree-internals.md)**
+* **[Day 23 — SARGability & Reading Execution Plans](./week-04-performance-and-expert/day-23-sargability-and-execution-plans.md)**
+* **[Day 24 — Parameter Sniffing, Statistics & SQL 2022 PSP Optimization](./week-04-performance-and-expert/day-24-parameter-sniffing-and-statistics.md)**
+* **[Day 25 — Query Store, Live Blocking DMVs & Index Maintenance](./week-04-performance-and-expert/day-25-query-store-blocking-and-maintenance.md)**
+* **[Day 26 — Modern SQL Server (2022 / 2025) T-SQL Features](./week-04-performance-and-expert/day-26-modern-sql-2022-2025-features.md)**
+* **[Day 27 — Security: Logins vs. Users, DDM, RLS & Encryption](./week-04-performance-and-expert/day-27-security-ddm-rls-and-tde.md)**
+* **[Day 28 — Backup/Restore, High Availability & Azure SQL Basics](./week-04-performance-and-expert/day-28-backup-ha-and-azure-sql.md)**
+* **[Day 29 — Capstone Project: High-Scale Multi-Tenant Order & Audit Backend](./week-04-performance-and-expert/day-29-capstone-project.md)**
+* **[Day 30 — Final Mock Interview: Top 15 Senior SQL Server Questions](./week-04-performance-and-expert/day-30-final-mock-interview.md)**
