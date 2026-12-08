@@ -30,14 +30,14 @@ A structured, **30-day end-to-end Microsoft SQL Server (2019 / 2022 / 2025)** st
 
 ---
 
-### Week 3: Transactions, Concurrency, Modern Data & Dynamic SQL *(Planned)*
-* **Day 15** — Transactions (`ACID`, `XACT_ABORT ON`, `TRY...CATCH`, `THROW`, `XACT_STATE()`)
-* **Day 16** — Locking, Blocking, Isolation Levels (`RCSI` vs. `NOLOCK` Traps) & Deadlocks
-* **Day 17** — Pagination (`OFFSET/FETCH` vs. Keyset Seek) & Safe Upserts (`UPDLOCK, HOLDLOCK` vs. `MERGE`)
-* **Day 18** — JSON in SQL Server (`OPENJSON`, `JSON_VALUE`, `FOR JSON PATH`) & XML Basics
-* **Day 19** — System-Versioned Temporal Tables (Time-Travel Auditing) & Table Partitioning
-* **Day 20** — Safe Dynamic SQL (`sp_executesql`, `QUOTENAME()`, SQL Injection Prevention)
-* **Day 21** — Week 3 Hands-On Lab & Top 10 Interview Questions
+### Week 3: Transactions, Concurrency, Modern Data & Dynamic SQL ✅ *Available Now*
+* **[Day 15 — Transactions & Error Handling (`TRY...CATCH`, `XACT_ABORT`, `THROW`)](./week-03-concurrency-and-modern-data/day-15-transactions-and-error-handling.md)**
+* **[Day 16 — Locking, Blocking, Isolation Levels (`RCSI` vs. `NOLOCK`) & Deadlocks](./week-03-concurrency-and-modern-data/day-16-locking-blocking-isolation-and-deadlocks.md)**
+* **[Day 17 — Pagination (`OFFSET/FETCH` vs. Keyset) & Safe Upserts](./week-03-concurrency-and-modern-data/day-17-pagination-and-safe-upserts.md)**
+* **[Day 18 — JSON & XML in SQL Server (`OPENJSON`, `FOR JSON PATH`)](./week-03-concurrency-and-modern-data/day-18-json-and-xml-in-sql-server.md)**
+* **[Day 19 — System-Versioned Temporal Tables & Partitioning Basics](./week-03-concurrency-and-modern-data/day-19-temporal-tables-and-partitioning.md)**
+* **[Day 20 — Safe Dynamic SQL (`sp_executesql` & `QUOTENAME`)](./week-03-concurrency-and-modern-data/day-20-safe-dynamic-sql.md)**
+* **[Day 21 — Week 3 Hands-On Lab & Top 10 Interview Questions](./week-03-concurrency-and-modern-data/day-21-week3-lab-and-interview-qa.md)**
 
 ---
 
