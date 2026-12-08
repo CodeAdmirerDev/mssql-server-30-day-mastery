@@ -1,12 +1,13 @@
 # Day 03 — `SELECT`, Filtering, Sorting, `TOP`, `DISTINCT` & `NULL` Traps
 
-> **Goal:** Learn how to read data cleanly, understand the **exact order SQL Server executes a query**, and master `NULL`—the #1 source of silent SQL bugs for beginners.
+> **Goal:** Learn how SQL Server reads your `SELECT` query step by step, how to filter and sort reliably, and why **`NULL`** behaves differently from `0` or empty text.
 
 ---
 
-## 1. The Secret Behind Every Query: Logical Execution Order
+## 1. Logical Execution Order (Why Queries Sometimes Throw Unexpected Errors)
 
-You **write** a query starting with `SELECT`, **but SQL Server executes it in a completely different order**:
+### What Is It?
+Even though you **write** `SELECT` at the top of your query, SQL Server **processes** the clauses in a strict internal order:
 
 ```text
 Written Order                 Actual Execution Order
@@ -16,31 +17,32 @@ FROM ...              ──▶     2. WHERE       (Filter individual rows)
 WHERE ...             ──▶     3. GROUP BY    (Group rows together)
 GROUP BY ...          ──▶     4. HAVING      (Filter groups)
 HAVING ...            ──▶     5. SELECT      (Pick columns & create aliases!)
-ORDER BY ...          ──▶     6. DISTINCT    (Remove duplicates)
+ORDER BY ...          ──▶     6. DISTINCT    (Remove duplicate rows)
                               7. ORDER BY    (Sort the result)
                               8. TOP / OFFSET (Keep only the top N rows)
 ```
 
-### Why Does This Matter to Beginners?
-Look at this common beginner error:
+### Why Is Knowing This Useful?
+Beginners constantly hit this error:
 ```sql
--- ❌ ERROR: Invalid column name 'AnnualSalary'
+-- ❌ FAILS: Invalid column name 'AnnualSalary'
 SELECT EmployeeId, Salary * 12 AS AnnualSalary
 FROM hr.Employees
 WHERE AnnualSalary > 1000000;
 ```
-**Why did it fail?** Because `WHERE` (Step 2) runs **before** `SELECT` (Step 5), so the alias `AnnualSalary` doesn't exist yet!  
-**Fix:** Repeat the expression in `WHERE` (`WHERE Salary * 12 > 1000000`). *(Note: `ORDER BY AnnualSalary DESC` DOES work because `ORDER BY` runs in Step 7, after `SELECT`!)*
+**Why?** Because `WHERE` (Step 2) runs **before** `SELECT` (Step 5)—so the alias `AnnualSalary` hasn't been created yet!  
+**Fix:** Repeat `Salary * 12` in `WHERE`. Meanwhile, `ORDER BY AnnualSalary DESC` **works** because `ORDER BY` (Step 7) runs *after* `SELECT` (Step 5)!
 
 ---
 
-## 2. Reading, Filtering, Sorting & Removing Duplicates
+## 2. Filtering, Sorting, `DISTINCT` & `TOP`
 
+### Best Example
 ```sql
--- ❌ AVOID in production: SELECT * fetches every column (even huge text/blobs)
+-- ❌ BAD: SELECT * fetches every column (wasting RAM & network)
 SELECT * FROM hr.Employees;
 
--- ✅ BEST PRACTICE: List only the columns you actually need
+-- ✅ GOOD: Explicit columns + clear filters + deterministic sort
 SELECT DISTINCT TOP (5)
     EmployeeId,
     FullName,
@@ -48,47 +50,54 @@ SELECT DISTINCT TOP (5)
     HireDate
 FROM hr.Employees
 WHERE IsActive = 1
-  AND Salary BETWEEN 50000 AND 150000   -- Inclusive: >= 50000 AND <= 150000
+  AND Salary BETWEEN 50000 AND 150000   -- Inclusive: 50000 <= Salary <= 150000
   AND DepartmentId IN (1, 2, 3)         -- Matches any value in the list
-  AND FullName LIKE N'A%'               -- Starts with 'A' (% = any characters)
-ORDER BY Salary DESC, EmployeeId ASC;   -- Always add a unique tie-breaker (EmployeeId)!
+  AND FullName LIKE N'A%'               -- Starts with 'A' (% = 0 or more chars, _ = exactly 1 char)
+ORDER BY Salary DESC, EmployeeId ASC;   -- Tie-breaker ensures consistent order on ties!
 ```
+
+### Why Add a Tie-Breaker (`EmployeeId ASC`) in `ORDER BY`?
+If two employees both earn `90,000`, without a unique tie-breaker, SQL Server can return them in a random order on different runs—breaking pagination!
 
 ---
 
-## 3. Understanding `NULL` (The Biggest Beginner Trap!)
+## 3. `NULL` & 3-Valued Logic (The #1 Beginner Trap!)
 
-In SQL, **`NULL` does NOT mean `0`, and it does NOT mean `""` (empty text).**  
-`NULL` means **"Missing / Unknown value."**
+### What Is `NULL`?
+In SQL, **`NULL` does NOT mean `0` and does NOT mean `""` (empty string).**  
+`NULL` means **"Unknown / Missing."**
 
-Because it means "Unknown", SQL uses **3-Valued Logic** (`TRUE`, `FALSE`, `UNKNOWN`):
-* Is `Unknown = Unknown`? SQL says **"I don't know (`UNKNOWN`)"**—and `WHERE` only keeps rows where the condition is `TRUE`!
+### Why Is It Tricky?
+Because `NULL` means "Unknown", comparing anything to `NULL` with `=` or `<>` gives **`UNKNOWN`** (neither True nor False!). And `WHERE` **only keeps rows where the condition is `TRUE`**.
 
-### Sample Table: `hr.Employees`
+### Best Example
+Suppose `hr.Employees` has 3 rows:
 | EmployeeId | FullName | Status | ManagerId |
 | :--- | :--- | :--- | :--- |
-| 1 | Alice | `Active` | `NULL` |
-| 2 | Bob | `Active` | `1` |
+| 1 | Alice | `'Active'` | `NULL` |
+| 2 | Bob | `'Active'` | `1` |
 | 3 | Charlie | `NULL` | `1` |
 
 ```sql
--- ❌ BUG: Returns ZERO rows! (Alice's ManagerId is NULL, and "NULL = NULL" is UNKNOWN!)
+-- ❌ BUG: Returns ZERO rows! ("NULL = NULL" is UNKNOWN, not TRUE!)
 SELECT FullName FROM hr.Employees WHERE ManagerId = NULL;
 
 -- ✅ CORRECT: Always use IS NULL or IS NOT NULL
 SELECT FullName FROM hr.Employees WHERE ManagerId IS NULL;
--- Returns: Alice
+-- Output: Alice
 
--- ❌ BUG: Trying to find everyone who is NOT 'Cancelled' accidentally DROPS Charlie (Status = NULL)!
+-- ❌ BUG: Trying to find everyone NOT 'Cancelled' accidentally DROPS Charlie (Status is NULL)!
 SELECT FullName FROM hr.Employees WHERE Status <> 'Cancelled';
+-- Output: Alice, Bob (Charlie is missing!)
 
 -- ✅ CORRECT: Explicitly include NULLs when using <> or !=
 SELECT FullName FROM hr.Employees WHERE Status <> 'Cancelled' OR Status IS NULL;
+-- Output: Alice, Bob, Charlie
 ```
 
 ---
 
 ## 4. Daily Practice Exercise
-1. Insert 5 employees into `hr.Employees` (give 1 employee `DepartmentId` and leave `Salary` varied).
-2. Write a query to find the **Top 3 highest-paid active employees** whose name contains `'a'` (`LIKE N'%a%'`).
-3. Test `WHERE Salary * 12 > ...` in `WHERE` vs. `ORDER BY` to see the execution order in action!
+1. Insert 5 sample employees into `hr.Employees` (varying Salaries and Names).
+2. Query the **Top 3 highest-paid active employees** whose name starts with `'A'` or `'P'`.
+3. Write a query checking `WHERE Salary * 12 > 1000000 ORDER BY AnnualSalary DESC` to see execution order firsthand.

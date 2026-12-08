@@ -1,45 +1,53 @@
 # Day 02 — Data Types, Constraints & Normalization (1NF–3NF)
 
-> **Goal:** Learn how to choose the right column **Data Types**, protect your data from bad inputs using **Constraints** (Primary Keys, Foreign Keys, Check, Default), and design clean tables using **Normalization**.
+> **Goal:** Understand **why** every column needs the right Data Type, **how** Constraints protect your database from corrupt data, and **what 1NF, 2NF, and 3NF actually mean** with clear Before/After examples.
 
 ---
 
-## 1. What Are Data Types (and Why Do They Matter)?
+## 1. Data Types: What They Are & Why They Matter
 
-When you create a column in SQL Server, you must tell SQL Server **what kind of data** goes inside it. Picking the right type saves memory, prevents bugs (like `"abc"` being stored in an `Age` column), and makes searches much faster.
+### What Is a Data Type?
+A **Data Type** tells SQL Server what kind of value a column is allowed to hold (numbers, text, dates, true/false) and how much memory/disk to reserve for it.
 
-### The Essential Data Types Explained
+### Why Is Choosing the Right Data Type Required?
+1. **Prevents Invalid Data:** You can't accidentally store `"hello"` in a `Salary` column.
+2. **Saves Storage & RAM:** A smaller data type means more rows fit in SQL Server's Buffer Pool (RAM), making queries faster!
+3. **Accurate Math & Sorting:** If you store numbers as text (`'10'`, `'2'`), sorting puts `'10'` *before* `'2'` alphabetically!
 
-| Data Type | What It Stores | Plain-English Example & Best Practice |
+### Essential Data Types Explained
+
+| Data Type | What It Stores | Why Use It (vs. Alternatives) | Best Example |
+| :--- | :--- | :--- | :--- |
+| **`INT`** | Whole numbers (`-2.1B` to `+2.1B`, 4 bytes) | Compact and fast for IDs & quantities. Use `BIGINT` (8 bytes) *only* if rows will exceed 2 billion. | `EmployeeId INT` |
+| **`DECIMAL(18, 2)`** | Exact decimal (`18` digits total, `2` after `.`) | **Required for Money!** `FLOAT` uses binary approximations and causes penny-rounding errors (`0.1 + 0.2 != 0.3`). | `Salary DECIMAL(18, 2)` |
+| **`VARCHAR(n)`** | Variable-length English/ASCII text (1 byte/char) | Only uses disk space for the actual characters stored (unlike `CHAR(n)` which pads with spaces!). | `CountryCode VARCHAR(5)` |
+| **`NVARCHAR(n)`** | Variable-length **Unicode** text (2 bytes/char) | **Required for global Names, Addresses, Emails**—supports Hindi, Arabic, Chinese, accents, and emojis. | `FullName NVARCHAR(100)` |
+| **`DATE`** | Calendar date only (`2026-12-08`) | No time component—great for Birthdays or Hire Dates so time zones don't confuse you. | `HireDate DATE` |
+| **`DATETIME2(3)`** | Date + Time (to milliseconds) | **Prefer over legacy `DATETIME`** (more accurate, wider year range `0001–9999`, smaller storage). | `OrderDate DATETIME2(3)` |
+| **`BIT`** | `1` (True), `0` (False), or `NULL` | Uses just 1 bit per row instead of storing `"Yes"`/`"No"` strings. | `IsActive BIT` |
+| **`UNIQUEIDENTIFIER`** | 128-bit GUID (`3f2504e0-...`) | Globally unique across servers. Use `NEWSEQUENTIALID()` (not `NEWID()`) for PKs to avoid index fragmentation. | `RowGuid UNIQUEIDENTIFIER` |
+
+---
+
+## 2. Constraints: What They Are & Why They Are Required
+
+### What Is a Constraint?
+A **Constraint** is an automatic rule attached to a table column. If any user or app tries to insert/update data that breaks the rule, SQL Server **rejects it immediately**.
+
+| Constraint | What It Does | Why It Is Required (What Breaks Without It) |
 | :--- | :--- | :--- |
-| **`INT`** | Whole numbers (`-2.1B` to `+2.1B`) | `EmployeeId`, `Quantity`. Uses 4 bytes. Use `BIGINT` only if you expect > 2 billion rows! |
-| **`DECIMAL(18, 2)`** | Exact decimal numbers (`18` total digits, `2` after `.`) | **Always use `DECIMAL` for Money/Prices!** Never use `FLOAT` for money because `FLOAT` is approximate and causes rounding bugs (`0.1 + 0.2 = 0.300000004`). |
-| **`VARCHAR(n)`** | Variable-length English/ASCII text (1 byte/char) | `ProductCode VARCHAR(20)`. Only uses space for the characters actually stored. |
-| **`NVARCHAR(n)`** | Variable-length **Unicode** text (2 bytes/char) | **Use `NVARCHAR` for Names, Addresses, Emails**—supports Hindi, Arabic, Chinese, emojis, and all global languages! |
-| **`DATE`** | Calendar date only (`YYYY-MM-DD`) | `BirthDate`, `HireDate`. No time-of-day attached. |
-| **`DATETIME2(3)`** | Date + Time (accurate to milliseconds) | `CreatedAt`, `OrderDate`. **Always prefer `DATETIME2` over legacy `DATETIME`** (it is more accurate and uses less space). |
-| **`BIT`** | True/False (`1`, `0`, or `NULL`) | `IsActive`, `IsDeleted`. |
-| **`UNIQUEIDENTIFIER`** | 128-bit GUID (`3f2504e0-4f89-...`) | Use `NEWSEQUENTIALID()` (not `NEWID()`) if used as a Primary Key, so new rows append neatly instead of fragmenting the table. |
+| **`PRIMARY KEY (PK)`** | Uniquely identifies each row (no duplicates, no `NULL`s). Often paired with `IDENTITY(1,1)` to auto-number `1, 2, 3...`. | Without a PK, you could have two identical rows and no reliable way to update or delete just one of them! |
+| **`FOREIGN KEY (FK)`** | Ensures a value in Child table exists in Parent table. | Without an FK, you could create an Order for `CustomerId = 9999` when Customer `9999` doesn't even exist ("orphan records")! |
+| **`UNIQUE`** | Forbids duplicate values in a column (e.g., `Email`). | Prevents two users from registering with the exact same email address. |
+| **`CHECK`** | Validates a custom condition (e.g., `Salary > 0`). | Prevents buggy apps from saving negative prices or `-5` quantity. |
+| **`DEFAULT`** | Supplies an automatic value if none is provided. | Automatically sets `IsActive = 1` or `CreatedAt = SYSUTCDATETIME()` on insert. |
+| **`NOT NULL`** | Forbids empty (`NULL`) values. | Ensures required fields like `FullName` are never left blank. |
 
----
-
-## 2. What Are Constraints? (Your Data’s Guardrails)
-
-Without constraints, a buggy app could insert an employee with `-5000` salary, two users with the same email, or an order pointing to a non-existent customer. **Constraints** enforce rules automatically inside the database:
-
-1. **`PRIMARY KEY (PK)`:** Uniquely identifies every single row in a table (no duplicates, no `NULL`s). Usually paired with **`IDENTITY(1,1)`**, which auto-numbers rows `1, 2, 3...`.
-2. **`FOREIGN KEY (FK)`:** Links a child row to a valid parent row (e.g., an Employee's `DepartmentId` *must* exist in `hr.Departments`).
-3. **`UNIQUE`:** Prevents duplicate values in a non-PK column (e.g., `Email`).
-4. **`CHECK`:** Enforces a custom rule (e.g., `Salary > 0`).
-5. **`DEFAULT`:** Auto-fills a value if the user doesn't provide one (e.g., `IsActive = 1`).
-6. **`NOT NULL`:** Forbids leaving the column empty.
-
-### Annotated Example: Creating Two Linked Tables
+### Complete Example: Creating Two Linked Tables
 ```sql
 USE LearningDB;
 GO
 
--- Parent Table: Departments
 CREATE TABLE hr.Departments
 (
     DepartmentId   INT IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Departments PRIMARY KEY,
@@ -48,7 +56,6 @@ CREATE TABLE hr.Departments
 );
 GO
 
--- Child Table: Employees (linked to Departments!)
 CREATE TABLE hr.Employees
 (
     EmployeeId   INT IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Employees PRIMARY KEY,
@@ -65,22 +72,78 @@ GO
 
 ---
 
-## 3. Normalization (1NF → 2NF → 3NF) Made Simple
+## 3. Normalization (1NF, 2NF, 3NF) Explained in Plain English
 
-**Normalization** is just organizing tables so you don't repeat the same data in 10 places (which causes update bugs).
+### What Is Normalization & Why Is It Required?
+**Normalization** is the step-by-step process of organizing tables to eliminate **duplicate data** and **3 dangerous bugs (Anomalies)**:
+1. **Update Anomaly:** Updating a Department Head's name requires editing 500 Employee rows—miss 1 row and your data contradicts itself!
+2. **Insert Anomaly:** You can't add a new Department until at least 1 Employee joins it (if Department info only lives inside the Employee table).
+3. **Delete Anomaly:** If the last Employee in Marketing leaves and you delete their row, you accidentally delete the Marketing Department's existence too!
 
-* **1NF (First Normal Form — One value per cell):**
-  * ❌ *Bad:* `Skills = 'SQL, Java, Python'` in one cell. (Hard to search or filter!)
-  * ✅ *Good:* Create a separate `EmployeeSkills` table with one row per skill.
-* **2NF (Second Normal Form — Depend on the whole key):**
-  * Applies when a table has a **Composite Primary Key** (e.g., `OrderId + ProductId`). Every other column (like `Quantity`) must depend on *both* `OrderId` and `ProductId`, not just `ProductId` alone (like `ProductName`).
-* **3NF (Third Normal Form — No transitive dependencies):**
-  * ❌ *Bad:* Storing `DepartmentId`, `DepartmentName`, and `DepartmentHead` on every `Employee` row. If the Department Head changes, you'd have to update 500 employee rows!
-  * ✅ *Good:* Store only `DepartmentId` on `Employee`, and keep `DepartmentName` & `DepartmentHead` in `hr.Departments`.
+---
+
+### 1NF (First Normal Form) — "One Value Per Cell, No Repeating Columns"
+
+* **What It Is:** Every column must hold **atomic (single, indivisible)** values—no comma-separated lists, and no `Skill1, Skill2, Skill3` repeating columns.
+* **Why It Is Required:** Suppose you store `'SQL, Python, Azure'` in one `Skills` cell. How do you find all employees who know `SQL`? You'd have to use slow `LIKE '%SQL%'` scans, and you can't enforce a Foreign Key or count skills cleanly!
+
+**❌ Violates 1NF:**
+| EmployeeId | FullName | Skills |
+| :--- | :--- | :--- |
+| 1 | Alice | `SQL, Python` |
+| 2 | Bob | `Java, SQL` |
+
+**✅ Fixed (1NF) — Split into a Child Table:**
+| EmployeeId | FullName |
+| :--- | :--- |
+| 1 | Alice |
+| 2 | Bob |
+
+**`hr.EmployeeSkills`**
+| EmployeeId | SkillName |
+| :--- | :--- |
+| 1 | `SQL` |
+| 1 | `Python` |
+| 2 | `Java` |
+| 2 | `SQL` |
+
+---
+
+### 2NF (Second Normal Form) — "Depend on the ENTIRE Primary Key"
+
+* **What It Is:** First, the table must be in **1NF**. Second, if the table has a **Composite Primary Key** (2+ columns combined as the PK, like `(OrderId, ProductId)`), every non-key column must depend on **both** columns—not just half of the key!
+* **Why It Is Required:** Look at `OrderItems` below where the PK is `(OrderId, ProductId)`:
+
+**❌ Violates 2NF:**
+| OrderId (PK) | ProductId (PK) | Quantity | ProductName *(depends ONLY on ProductId!)* |
+| :--- | :--- | :--- | :--- |
+| 1001 | 55 | 2 | Laptop |
+| 1002 | 55 | 1 | Laptop |
+
+*Problem:* `"Laptop"` is repeated on every single order! If you rename `"Laptop"` to `"Pro Laptop"`, you have to update 10,000 order rows!
+
+**✅ Fixed (2NF):** Move `ProductName` into a separate `Products` table keyed by `ProductId`, and keep only `Quantity` (which depends on *both* `OrderId` and `ProductId`) in `OrderItems`.
+
+---
+
+### 3NF (Third Normal Form) — "No Column Should Depend on Another Non-Key Column"
+
+* **What It Is:** First, the table must be in **2NF**. Second, no non-key column can depend on another non-key column ("Transitive Dependency").
+* **Why It Is Required:** Look at `Employees` below where `EmployeeId` is the Primary Key:
+
+**❌ Violates 3NF:**
+| EmployeeId (PK) | FullName | DepartmentId | DepartmentName *(depends on DepartmentId, NOT EmployeeId!)* |
+| :--- | :--- | :--- | :--- |
+| 1 | Alice | 10 | Engineering |
+| 2 | Bob | 10 | Engineering |
+
+*Problem:* `DepartmentName` describes `DepartmentId`, not `EmployeeId`. If Engineering is renamed to `"Product Engineering"`, you'd have to update Alice, Bob, and 200 other rows!
+
+**✅ Fixed (3NF):** Keep only `DepartmentId` (FK) in `Employees`, and store `DepartmentName` once in `hr.Departments`.
 
 ---
 
 ## 4. Daily Practice Exercise
-1. Run the `hr.Departments` and `hr.Employees` script above in `LearningDB`.
-2. Create `sales.Customers` (`CustomerId`, `FullName`, `Email`, `CreatedAt`) and `sales.Orders` (`OrderId`, `CustomerId` FK, `OrderDate`, `TotalAmount` with `CHECK (TotalAmount >= 0)`).
-3. Test your `CHECK` constraint by trying to insert an Employee with `Salary = -100`—verify SQL Server blocks it!
+1. Run the `hr.Departments` and `hr.Employees` script in `LearningDB`.
+2. Create `sales.Customers` and `sales.Orders` (with `PK_`, `FK_`, `CK_`, `DF_` constraints).
+3. Try inserting an Employee with `Salary = -500`—observe the `CHECK` constraint blocking the bad data!
